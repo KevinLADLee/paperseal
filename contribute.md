@@ -38,6 +38,35 @@ cargo build --locked --release -p pdf-seal
 
 [core/](core/) 包含骑缝分组、坐标换算与 PDF 导出，[desktop/](desktop/) 负责 Tauri 窗口和本地文件操作，[ui/](ui/) 提供 PDF.js 预览与印章交互。[导出测试](core/tests/export.rs) 覆盖分组交接页、旋转和裁剪后的页面等边界情况。
 
+## 使用 GitNexus 分析改动
+
+以下命令在仓库根目录运行，使用 GitNexus 1.6.12。准备带 npm 的 Node.js 22.18 或更高的 22.x 版本，也可以使用 Node.js 24.11 或更高版本。首次运行时，`npx` 会下载工具。Windows 和 WSL 共用同一个工作目录时，选择一侧建立和查询索引。
+
+```sh
+npx --yes gitnexus@1.6.12 analyze --index-only
+npx --yes gitnexus@1.6.12 status
+```
+
+索引位于本地的 `.gitnexus/`，已加入 Git 忽略列表。切换分支、拉取更新或修改源码后，可用 `status` 查看索引状态，再用同一条 `analyze` 命令刷新。
+
+例如，要改 PDF 导出，先找出谁调用了 `export_copy`，再查看修改布局函数 `layout` 会影响哪些调用方和测试：
+
+```sh
+npx --yes gitnexus@1.6.12 context export_copy --file core/src/lib.rs
+npx --yes gitnexus@1.6.12 impact layout --file core/src/lib.rs --include-tests
+```
+
+提交前按差异范围检查影响。开发中用 `all` 查看工作区，暂存后用 `staged` 核对本次提交：
+
+```sh
+npx --yes gitnexus@1.6.12 detect-changes --scope all
+npx --yes gitnexus@1.6.12 detect-changes --scope staged
+```
+
+遇到全文索引扩展（FTS）下载失败时，用 `rg` 按文本查找入口，已知符号仍可使用 `context` 和 `impact`。例如，追踪打开 PDF 时，可运行 `rg -n open_pdf ui desktop/src`，再对照前端调用和 Rust 命令。扩展恢复后可运行 `npx --yes gitnexus@1.6.12 analyze --index-only --repair-fts` 修复全文索引。
+
+支持 MCP 的编辑器也可以通过标准输入输出连接同一索引，启动命令为 `npx --yes gitnexus@1.6.12 mcp`。若已索引多个项目，先用 `list_repos` 确认仓库名称，再在查询中指定 `repo`。[GitNexus 官方文档](https://github.com/abhigyanpatwari/GitNexus)
+
 ## 提交改动
 
 提交拉取请求时，请说明改了什么、如何验证。涉及印章位置或骑缝分组时，注明样稿页数、所选页边和预期盖章位置，方便其他人复查。
