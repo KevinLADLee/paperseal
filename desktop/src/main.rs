@@ -13,7 +13,7 @@ use std::{
         Arc, Mutex,
     },
 };
-use tauri::State;
+use tauri::{DragDropEvent, Manager, State, WindowEvent};
 
 struct Source {
     path: PathBuf,
@@ -24,6 +24,8 @@ struct Source {
 struct Session {
     next: AtomicU32,
     documents: Mutex<HashMap<u32, Arc<Source>>>,
+    // Only a native drop may authorize a path supplied by the WebView.
+    dropped_pdf: Mutex<Option<PathBuf>>,
     output_dir: Mutex<Option<PathBuf>>,
     last_saved_dir: Mutex<Option<PathBuf>>,
 }
@@ -37,19 +39,36 @@ struct Opened {
 }
 
 #[tauri::command]
-async fn open_pdf(session: State<'_, Session>) -> Result<Option<Opened>, String> {
-    let Some(file) = rfd::AsyncFileDialog::new()
-        .set_title("打开 PDF")
-        .add_filter("PDF", &["pdf"])
-        .pick_file()
-        .await
-    else {
-        return Ok(None);
+async fn open_pdf(
+    dropped_path: Option<PathBuf>,
+    session: State<'_, Session>,
+) -> Result<Option<Opened>, String> {
+    let path = if let Some(requested) = dropped_path {
+        session
+            .dropped_pdf
+            .lock()
+            .unwrap()
+            .take_if(|path| *path == requested)
+            .ok_or("请重新拖入一份 PDF 文件")?
+    } else {
+        let Some(file) = rfd::AsyncFileDialog::new()
+            .set_title("打开 PDF")
+            .add_filter("PDF", &["pdf"])
+            .pick_file()
+            .await
+        else {
+            return Ok(None);
+        };
+        file.path().to_owned()
     };
-    let path = file.path().to_owned();
     let bytes = tauri::async_runtime::spawn_blocking({
         let path = path.clone();
-        move || fs::read(path)
+        move || {
+            if !fs::metadata(&path)?.is_file() {
+                return Err(std::io::Error::other("请选择一份 PDF 文件"));
+            }
+            fs::read(path)
+        }
     })
     .await
     .map_err(|e| e.to_string())?
@@ -57,7 +76,11 @@ async fn open_pdf(session: State<'_, Session>) -> Result<Option<Opened>, String>
     let id = session.next.fetch_add(1, Ordering::Relaxed);
     let opened = Opened {
         id,
-        name: file.file_name(),
+        name: path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned(),
         data: STANDARD.encode(&bytes),
         path: path.to_string_lossy().into_owned(),
     };
@@ -291,6 +314,17 @@ fn open_folder(dir: &std::path::Path) -> Result<(), String> {
 fn main() {
     tauri::Builder::default()
         .manage(Session::default())
+        .on_window_event(|window, event| {
+            if let WindowEvent::DragDrop(DragDropEvent::Drop { paths, .. }) = event {
+                let session = window.state::<Session>();
+                *session.dropped_pdf.lock().unwrap() = match paths.as_slice() {
+                    [path] if path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("pdf")) => {
+                        Some(path.clone())
+                    }
+                    _ => None,
+                };
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             open_pdf,
             close_pdf,

@@ -213,12 +213,13 @@ async function render(center) {
     await task.promise;
   } catch (e) { if (version === renderVersion && e.name !== "RenderingCancelledException") status("预览失败：" + e.message, true); }
 }
-async function openPdf() {
-  if (!await mayLeave()) return;
-  const opened = await invoke("open_pdf");
+async function openPdf(droppedPath = null) {
+  if (!droppedPath && !await mayLeave()) return;
+  const opened = await invoke("open_pdf", { droppedPath });
   if (!opened) return;
   let nextPdf, accepted = false;
   try {
+    if (droppedPath && !await mayLeave()) return;
     status("正在读取 " + opened.name);
     const bytes = Uint8Array.from(atob(opened.data), c => c.charCodeAt(0));
     const base = new URL("./vendor/", import.meta.url).href;
@@ -272,6 +273,19 @@ async function openPdf() {
   }
 }
 $("open").onclick = $("openEmpty").onclick = () => work(openPdf);
+function handlePdfDrop({ payload }) {
+  if (payload.type === "over") return;
+  const available = !busy && !document.querySelector("dialog[open]");
+  const paths = payload.paths || [];
+  const isPdf = paths.length === 1 && /\.pdf$/i.test(paths[0]);
+  $("stage").classList.toggle("drop-ready", payload.type === "enter" && available && isPdf);
+  if (payload.type !== "drop" || !available) return;
+  if (!isPdf) {
+    status(paths.length > 1 ? "请一次拖入一份 PDF 文件" : "请拖入 PDF 文件", true);
+    return;
+  }
+  work(() => openPdf(paths[0]));
+}
 $("cancelPass").onclick=()=>$("passwordDialog").close("cancel");
 function navigate(n) {
   if (!pdf || busy) return;
@@ -703,6 +717,7 @@ async function mayLeave() {
 controls();
 work(async()=>{
   const win=window.__TAURI__.window.getCurrentWindow();
+  await win.onDragDropEvent(handlePdfDrop);
   await win.onCloseRequested(async e=>{
     e.preventDefault();
     if (busy) return;
