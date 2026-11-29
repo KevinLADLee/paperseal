@@ -40,6 +40,17 @@ cargo build --locked --release -p pdf-seal
 
 [desktop/](desktop/) 负责 Tauri 窗口和本地文件操作，[ui/](ui/) 提供 PDF.js 预览与印章交互。[导出测试](core/tests/export.rs) 覆盖分组交接页、页面旋转与裁剪、透明印章、加密和整页图像输出。
 
+前端从 [app.js](ui/app.js) 绑定事件并恢复上次选择的印章。排查交互时可从对应入口开始：
+
+| 操作 | 从哪里看 |
+| --- | --- |
+| 选择或拖入 PDF、输入密码、确认未保存修改、导出副本 | [document-actions.js](ui/document-actions.js) 接收窗口事件并调用 Tauri 文件命令。 |
+| 翻页、缩放、预览叠印 | [preview.js](ui/preview.js) 管理画布和渲染任务；快速翻页时会取消旧任务。 |
+| 登记、选择和复用图片 | [image-library-ui.js](ui/image-library-ui.js) 处理选择和登记，[library.js](ui/library.js) 负责 IndexedDB。 |
+| 放置、拖动、连续签章和撤销 | [placement.js](ui/placement.js) 处理指针与快捷键，[mark-editor.js](ui/mark-editor.js) 通过 `change` 调用 Rust 的 `plan` 并更新布局与历史记录。 |
+
+当前文档、页码、印章与选中项由 [editor-state.js](ui/editor-state.js) 共享。[controls.js](ui/controls.js) 根据这些状态刷新控件；`work` 在操作进行时拦住重复触发，并在结束后恢复控件。
+
 ## 使用 GitNexus 分析改动
 
 以下命令在仓库根目录运行，使用 GitNexus 1.6.12。准备带 npm 的 Node.js 22.18 或更高的 22.x 版本，也可以使用 Node.js 24.11 或更高版本。首次运行时，`npx` 会下载工具。Windows 和 WSL 共用同一个工作目录时，选择一侧建立和查询索引。
