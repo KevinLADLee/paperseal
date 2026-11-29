@@ -36,7 +36,9 @@ cargo build --locked --release -p pdf-seal
 
 ## 代码结构
 
-[core/](core/) 包含骑缝分组、坐标换算与 PDF 导出，[desktop/](desktop/) 负责 Tauri 窗口和本地文件操作，[ui/](ui/) 提供 PDF.js 预览与印章交互。[导出测试](core/tests/export.rs) 覆盖分组交接页、旋转和裁剪后的页面等边界情况。
+[布局模块](core/src/layout.rs) 计算预览和导出共用的印章位置与骑缝分组。[导出模块](core/src/export/mod.rs) 负责读取源 PDF、选择叠加或整页图像模式，以及保存时的密码处理。两种模式的页面写入分别位于 [overlay.rs](core/src/export/overlay.rs) 和 [raster.rs](core/src/export/raster.rs)。
+
+[desktop/](desktop/) 负责 Tauri 窗口和本地文件操作，[ui/](ui/) 提供 PDF.js 预览与印章交互。[导出测试](core/tests/export.rs) 覆盖分组交接页、页面旋转与裁剪、透明印章、加密和整页图像输出。
 
 ## 使用 GitNexus 分析改动
 
@@ -52,8 +54,8 @@ npx --yes gitnexus@1.6.12 status
 例如，要改 PDF 导出，先找出谁调用了 `export_copy`，再查看修改布局函数 `layout` 会影响哪些调用方和测试：
 
 ```sh
-npx --yes gitnexus@1.6.12 context export_copy --file core/src/lib.rs
-npx --yes gitnexus@1.6.12 impact layout --file core/src/lib.rs --include-tests
+npx --yes gitnexus@1.6.12 context export_copy --file core/src/export/mod.rs
+npx --yes gitnexus@1.6.12 impact layout --file core/src/layout.rs --include-tests
 ```
 
 提交前按差异范围检查影响。开发中用 `all` 查看工作区，暂存后用 `staged` 核对本次提交：

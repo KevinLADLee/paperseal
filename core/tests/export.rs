@@ -102,8 +102,7 @@ fn selected_pages_edges_and_per_page_positions() {
     assert!(plan[0].x > 0.);
 }
 
-#[test]
-fn export_preserves_source_text_resources_transparency_and_page_rotation() {
+fn rotated_source() -> (Vec<u8>, Vec<Page>) {
     let mut doc = Document::with_version("1.5");
     let root = doc.new_object_id();
     let font =
@@ -138,6 +137,12 @@ fn export_preserves_source_text_resources_transparency_and_page_rotation() {
         page(360., 480., [-1., 0., 0., 1., 380., -30.]),
         page(480., 360., [0., -1., -1., 0., 510., 380.]),
     ];
+    (source, pages)
+}
+
+#[test]
+fn export_preserves_source_text_resources_transparency_and_page_rotation() {
+    let (source, pages) = rotated_source();
     let image = RgbaImage::from_fn(120, 60, |x, y| {
         if y < 6 {
             Rgba([10, 20, 30, 0])
@@ -217,5 +222,52 @@ fn export_preserves_source_text_resources_transparency_and_page_rotation() {
         ] {
             std::fs::write(dir.join(name), data).unwrap();
         }
+    }
+}
+
+#[test]
+fn raster_copy_uses_preview_page_sizes_and_embeds_supplied_jpegs() {
+    let (source, pages) = rotated_source();
+    let marks = [mark(0, 0, false)];
+    let jpegs: Vec<_> = (0..pages.len())
+        .map(|index| {
+            let mut jpeg = Cursor::new(Vec::new());
+            DynamicImage::new_rgb8(20 + index as u32, 30)
+                .write_to(&mut jpeg, image::ImageFormat::Jpeg)
+                .unwrap();
+            jpeg.into_inner()
+        })
+        .collect();
+    let export_raster = |images: &[Vec<u8>]| {
+        seal_core::export_copy(
+            &source,
+            &pages,
+            &marks,
+            &[],
+            &Default::default(),
+            Some(images),
+        )
+    };
+    assert!(export_raster(&jpegs[..1]).is_err());
+    let output = Document::load_mem(&export_raster(&jpegs).unwrap()).unwrap();
+    assert_eq!(output.get_pages().len(), pages.len());
+    for (number, id) in output.get_pages() {
+        let page = &pages[number as usize - 1];
+        let media = output
+            .get_dictionary(id)
+            .unwrap()
+            .get(b"MediaBox")
+            .unwrap()
+            .as_array()
+            .unwrap();
+        assert_eq!(media[2].as_float().unwrap(), page.width as f32);
+        assert_eq!(media[3].as_float().unwrap(), page.height as f32);
+        let images = output.get_page_images(id).unwrap();
+        assert_eq!(images.len(), 1);
+        assert_eq!(images[0].content, jpegs[number as usize - 1].as_slice());
+        assert!(!output
+            .extract_text(&[number])
+            .unwrap()
+            .contains("Paperseal fixture"));
     }
 }
