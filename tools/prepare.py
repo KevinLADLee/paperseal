@@ -47,7 +47,7 @@ if web:
               "style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'")
     html = dist / "index.html"
     html.write_text(html.read_text(encoding="utf-8").replace(
-        '<meta charset="utf-8">', f'<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="{policy}"><link rel="icon" href="data:,">'
+        '<meta charset="utf-8">', f'<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="{policy}"><link rel="icon" href="data:,"><script src="./file-drop.js"></script>'
     ), encoding="utf-8")
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve()
     subprocess.run(["cargo", "build", "--locked", "--release", "--target", "wasm32-unknown-unknown",

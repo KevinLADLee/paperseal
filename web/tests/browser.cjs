@@ -18,6 +18,18 @@ function index(folder) {
 index(dist);
 files.set("", files.get("index.html"));
 
+async function dropLocalFiles(page, paths) {
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    const stage = await page.locator("#stage").boundingBox();
+    const data = { items: [], files: paths, dragOperationsMask: 1 };
+    for (const type of ["dragEnter", "dragOver", "drop"])
+      await cdp.send("Input.dispatchDragEvent", { type, x: stage.x + 40, y: stage.y + 40, data });
+  } finally {
+    await cdp.detach();
+  }
+}
+
 async function verify(base) {
   const browser = await chromium.launch({ channel: process.env.PAPERSEAL_BROWSER || undefined });
   try {
@@ -65,6 +77,27 @@ async function verify(base) {
       return fs.readFileSync(await file.path());
     }
     try {
+      const inputPdf = path.resolve(fixtures, "input.pdf");
+      // Drop a real file before any editor modules run, then finish a cold start.
+      const cold = await context.newPage();
+      let resume;
+      const loading = new Promise(resolve => { resume = resolve; });
+      await cold.route("**/app.js", async route => { await loading; await route.fallback(); });
+      try {
+        await cold.goto(base, { waitUntil: "commit" });
+        await cold.locator("#openEmpty:disabled").waitFor();
+        await dropLocalFiles(cold, [inputPdf]);
+        assert.match(await cold.locator("#status").innerText(), /已接收拖入的文件/);
+        resume();
+        await cold.waitForFunction(() => document.querySelector("#name").textContent === "input.pdf"
+          && !document.querySelector("#open").disabled);
+        assert.equal(await cold.locator("#total").innerText(), "4");
+        assert.equal(cold.url(), base);
+      } finally {
+        resume();
+        await cold.close();
+      }
+
       let startEditor, loadViewer;
       const editorGate = new Promise(resolve => { startEditor = resolve; });
       const viewerGate = new Promise(resolve => { loadViewer = resolve; });
@@ -90,7 +123,6 @@ async function verify(base) {
       assert.ok(await firstPicker.element().evaluate(el => el.isConnected));
       // Dismissing the system dialog may produce no change event.
       assert.ok(await q("open").isEnabled());
-      const inputPdf = path.join(fixtures, "input.pdf");
       await (await pick("openEmpty")).setFiles(inputPdf);
       loadViewer();
       await ready();
@@ -99,11 +131,11 @@ async function verify(base) {
       await (await pick("open")).setFiles(inputPdf);
       await ready();
       assert.equal(await q("pdfFile").inputValue(), "");
-      const cdp = await context.newCDPSession(page);
-      const stage = await q("stage").boundingBox();
-      const data = { items: [], files: [path.resolve(fixtures, "protected.pdf")], dragOperationsMask: 1 };
-      for (const type of ["dragEnter", "dragOver", "drop"])
-        await cdp.send("Input.dispatchDragEvent", { type, x: stage.x + 40, y: stage.y + 40, data });
+      await dropLocalFiles(page, [inputPdf, path.resolve(fixtures, "protected.pdf")]);
+      assert.match(await q("status").innerText(), /请一次拖入一份 PDF/);
+      await dropLocalFiles(page, [path.resolve(fixtures, "mark.png")]);
+      assert.match(await q("status").innerText(), /请拖入 PDF/);
+      await dropLocalFiles(page, [path.resolve(fixtures, "protected.pdf")]);
       await unlock("paperseal-test");
       const pixels = () => q("canvas").evaluate(el => el.toDataURL());
       const sourcePixels = await pixels();

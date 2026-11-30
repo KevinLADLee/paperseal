@@ -45,22 +45,11 @@ export async function invoke(command, args) {
   }
 }
 
-export function listenForFiles({ onDrop, isDirty }) {
-  const notify = (type, fields) => onDrop({ payload: { type, ...fields } });
-  window.addEventListener("dragover", (event) => {
-    if (!event.dataTransfer.types.includes("Files")) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-    notify("enter", { filesPending: true });
-  });
-  window.addEventListener("dragleave", (event) => {
-    if (!event.relatedTarget) notify("leave");
-  });
-  window.addEventListener("drop", (event) => {
-    if (!event.dataTransfer.types.includes("Files")) return;
-    event.preventDefault();
-    notify("drop", { paths: Array.from(event.dataTransfer.files) });
-  });
+export async function listenForFiles({ onDrop, isDirty, ready }) {
+  // An older cached index.html may not contain the early script tag yet.
+  if (!window.papersealFileDrop) await import("./file-drop.js");
+  await ready;
+  window.papersealFileDrop.listen(onDrop);
   window.addEventListener("beforeunload", (event) => {
     if (isDirty()) {
       event.preventDefault();

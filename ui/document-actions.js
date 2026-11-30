@@ -126,9 +126,14 @@ function handlePdfDrop({ payload }) {
   if (payload.type === "over") return;
   const available = !editor.busy && !document.querySelector("dialog[open]");
   const paths = payload.paths || [];
-  const isPdf = paths.length === 1 && /\.pdf$/i.test(paths[0].name ?? paths[0]);
+  const isPdf = paths.length === 1 &&
+    (paths[0].type === "application/pdf" || /\.pdf$/i.test(paths[0].name ?? paths[0]));
   $("stage").classList.toggle("drop-ready", payload.type === "enter" && available && (isPdf || payload.filesPending));
-  if (payload.type !== "drop" || !available) return;
+  if (payload.type !== "drop") return;
+  if (!available) {
+    status(editor.busy ? "正在处理，请稍后再拖入 PDF" : "请先关闭对话框，再拖入 PDF", true);
+    return;
+  }
   if (!isPdf) {
     status(paths.length > 1 ? "请一次拖入一份 PDF 文件" : "请拖入 PDF 文件", true);
     return;
@@ -248,8 +253,9 @@ export function bindDocumentActions() {
   syncOutput();
 }
 
-export async function listenForDocumentEvents() {
+export async function listenForDocumentEvents(ready) {
   await listenForFiles({
+    ready,
     onDrop: handlePdfDrop,
     isDirty: () => editor.pdf && JSON.stringify(editor.marks) !== savedState,
     onClose: (close) => work(async () => {

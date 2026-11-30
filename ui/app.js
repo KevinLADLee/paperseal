@@ -11,8 +11,8 @@ bindImageLibrary();
 bindPlacement();
 bindDocumentActions();
 
-work(async () => {
-  await listenForDocumentEvents();
+const ready = work(async () => {
   await restoreLibrarySelection();
   status("就绪");
 });
+listenForDocumentEvents(ready).catch(error => status(String(error.message || error), true));
