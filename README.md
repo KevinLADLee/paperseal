@@ -6,6 +6,18 @@
 
 [下载最新版](https://github.com/KevinLADLee/paperseal/releases/latest) · [第一次盖章](#第一次盖章) · [反馈问题](https://github.com/KevinLADLee/paperseal/issues)
 
+## 浏览器版与自部署
+
+也可以直接打开[浏览器版纸印](https://kevinladlee.github.io/paperseal/)。拖入 PDF，导入印章并点击落章位置，然后点「盖章并下载副本」。PDF、印章和密码均在浏览器内处理。默认仅在当前标签页使用印章和签字，可在导入前勾选保存到本机图库。
+
+自部署需要 Rust、Python 3.9+ 和与锁文件匹配的 wasm-bindgen CLI。构建后，将 `dist-web/` 的内容放入任意 HTTPS 静态目录（本地调试可用 localhost），将 `.wasm` 作为 `application/wasm` 提供。静态主机只提供程序资源。
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.130 --locked
+python3 tools/prepare.py --web
+```
+
 ## 第一次盖章
 
 1. 打开纸印，点击「选择 PDF 文件」。当前源码构建的桌面版也支持将一份 PDF 拖入窗口：Windows 原生版可直接从资源管理器拖入。保存位置默认是「源文件夹」。

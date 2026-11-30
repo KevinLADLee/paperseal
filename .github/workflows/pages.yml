@@ -1,0 +1,64 @@
+name: Web Pages
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'core/**'
+      - 'web/**'
+      - 'ui/**'
+      - 'Cargo.*'
+      - 'tools/prepare.py'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      PAPERSEAL_QA_DIR: ${{ github.workspace }}/qa-output/fixtures
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install matching wasm-bindgen CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import tomllib; print(next(p["version"] for p in tomllib.load(open("Cargo.lock","rb"))["package"] if p["name"]=="wasm-bindgen"))')
+          tool="wasm-bindgen-$version-x86_64-unknown-linux-musl"
+          gh release download "$version" --repo wasm-bindgen/wasm-bindgen --pattern "$tool.tar.gz" --dir "$RUNNER_TEMP"
+          tar -xzf "$RUNNER_TEMP/$tool.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$tool" >> "$GITHUB_PATH"
+      - run: cargo test --locked -p seal-core
+      - run: python3 tools/prepare.py --web
+      - name: Verify browser workflow under /paperseal/
+        env:
+          PAPERSEAL_BROWSER: chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/browser-test" --no-audit --no-fund playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/browser-test/node_modules" node web/tests/browser.cjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-web
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: pages

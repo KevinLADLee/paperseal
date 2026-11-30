@@ -1,6 +1,6 @@
 import { defaults, emptyPageSettings } from "./classic.js";
 
-export const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+export { invoke } from "./platform.js";
 export const $ = (id) => document.getElementById(id);
 export const labels = { stamp: "印章", signature: "签字图片", seam: "骑缝章" };
 export const clamp = (n) => Math.max(0, Math.min(1, n));

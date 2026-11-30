@@ -4,6 +4,7 @@ import { cancelRender, render } from "./preview.js";
 import { applySetup } from "./mark-editor.js";
 import { emptyPageSettings } from "./classic.js";
 import { rasterPages } from "./stamp-options.js";
+import { isWeb, listenForFiles } from "./platform.js";
 import { getDocument, GlobalWorkerOptions } from "./vendor/pdf.min.mjs";
 
 GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.mjs", import.meta.url).href;
@@ -30,7 +31,7 @@ async function openPdf(droppedPath = null) {
   try {
     if (droppedPath && !(await mayLeave())) return;
     status("正在读取 " + opened.name);
-    const bytes = Uint8Array.from(atob(opened.data), (c) => c.charCodeAt(0));
+    const bytes = opened.bytes ?? Uint8Array.from(atob(opened.data), (c) => c.charCodeAt(0));
     const base = new URL("./vendor/", import.meta.url).href;
     const task = getDocument({
       data: bytes,
@@ -126,8 +127,8 @@ function handlePdfDrop({ payload }) {
   if (payload.type === "over") return;
   const available = !editor.busy && !document.querySelector("dialog[open]");
   const paths = payload.paths || [];
-  const isPdf = paths.length === 1 && /\.pdf$/i.test(paths[0]);
-  $("stage").classList.toggle("drop-ready", payload.type === "enter" && available && isPdf);
+  const isPdf = paths.length === 1 && /\.pdf$/i.test(paths[0].name ?? paths[0]);
+  $("stage").classList.toggle("drop-ready", payload.type === "enter" && available && (isPdf || payload.filesPending));
   if (payload.type !== "drop" || !available) return;
   if (!isPdf) {
     status(paths.length > 1 ? "请一次拖入一份 PDF 文件" : "请拖入 PDF 文件", true);
@@ -179,7 +180,7 @@ async function saveDocument() {
     $("openOutput").title = "打开此副本所在的文件夹：" + path;
     savedState = JSON.stringify(editor.marks);
     logResult("已盖章 · " + path);
-    status("副本已保存至 " + path);
+    status((isWeb ? "已开始下载副本 · " : "副本已保存至 ") + path);
     return true;
   }
   return false;
@@ -201,6 +202,11 @@ async function mayLeave() {
 }
 
 export function bindDocumentActions() {
+  if (isWeb) {
+    for (const el of [document.querySelector('label[for="destination"]'), $("destination"), $("folder"), $("openOutput")]) el.hidden = true;
+    $("rememberImagesRow").hidden = false;
+    $("save").textContent = "盖章并下载副本";
+  }
   $("folder").onclick = () => work(chooseFolder);
   $("destination").onchange = (e) => {
     const value = e.target.value;
@@ -234,13 +240,11 @@ export function bindDocumentActions() {
 }
 
 export async function listenForDocumentEvents() {
-  const win = window.__TAURI__.window.getCurrentWindow();
-  await win.onDragDropEvent(handlePdfDrop);
-  await win.onCloseRequested(async (e) => {
-    e.preventDefault();
-    if (editor.busy) return;
-    await work(async () => {
-      if (await mayLeave()) await win.destroy();
-    });
+  await listenForFiles({
+    onDrop: handlePdfDrop,
+    isDirty: () => editor.pdf && JSON.stringify(editor.marks) !== savedState,
+    onClose: (close) => work(async () => {
+      if (await mayLeave()) await close();
+    }),
   });
 }

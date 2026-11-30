@@ -2,6 +2,7 @@
 /.local-tools/
 /.gitnexus/
 /dist/
+/dist-web/
 /target/
 /desktop/gen/
 /release/

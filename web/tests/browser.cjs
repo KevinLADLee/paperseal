@@ -1,0 +1,160 @@
+// Run against a local /paperseal/ mount or a deployed Pages URL using synthetic fixtures.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const http = require("node:http");
+const path = require("node:path");
+const { chromium } = require("playwright-core");
+
+const dist = path.resolve("dist-web");
+const fixtures = process.env.PAPERSEAL_QA_DIR;
+const files = new Map();
+function index(folder) {
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+    const file = path.join(folder, entry.name);
+    if (entry.isDirectory()) index(file);
+    else files.set(path.relative(dist, file).split(path.sep).join("/"), file);
+  }
+}
+index(dist);
+files.set("", files.get("index.html"));
+
+async function verify(base) {
+  const browser = await chromium.launch({ channel: process.env.PAPERSEAL_BROWSER || undefined });
+  try {
+    const context = await browser.newContext({ serviceWorkers: "block" });
+    const requests = new Set(), errors = [];
+    await context.route("**/*", async route => {
+      const req = route.request();
+      if (!/^https?:/.test(req.url())) return route.continue();
+      const relative = req.url().slice(base.length);
+      if (!req.url().startsWith(base) || !files.has(relative) || req.method() !== "GET" || req.postData() !== null) {
+        errors.push("Unexpected network request: " + req.method() + " " + req.url());
+        return route.abort();
+      }
+      requests.add(relative);
+      await route.continue();
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(15000);
+    page.on("pageerror", e => errors.push(e.message));
+    context.on("response", r => { if (r.status() >= 400) errors.push(r.status() + " " + r.url()); });
+    const q = id => page.locator("#" + id);
+    const ready = () => q("open:not([disabled])").waitFor();
+    async function drop(filename, buffer) {
+      await page.evaluate(({ filename, data }) => {
+        const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([bytes], filename, { type: "application/pdf" }));
+        for (const type of ["dragover", "drop"])
+          document.getElementById("stage").dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: transfer }));
+      }, { filename, data: buffer.toString("base64") });
+    }
+    async function unlock(password) {
+      await q("passwordDialog").waitFor();
+      await q("sourcePass").fill(password);
+      await q("passwordForm button[value=ok]").click();
+      await ready();
+      assert.equal(await q("total").textContent(), "4");
+    }
+    async function download() {
+      const result = page.waitForEvent("download");
+      await q("save").click();
+      const file = await result;
+      await ready();
+      assert.match(file.suggestedFilename(), /已盖章\.pdf$/);
+      return fs.readFileSync(await file.path());
+    }
+    try {
+      await page.goto(base);
+      await ready();
+      const cdp = await context.newCDPSession(page);
+      const stage = await q("stage").boundingBox();
+      const data = { items: [], files: [path.resolve(fixtures, "protected.pdf")], dragOperationsMask: 1 };
+      for (const type of ["dragEnter", "dragOver", "drop"])
+        await cdp.send("Input.dispatchDragEvent", { type, x: stage.x + 40, y: stage.y + 40, data });
+      await unlock("paperseal-test");
+      const pixels = () => q("canvas").evaluate(el => el.toDataURL());
+      const sourcePixels = await pixels();
+      const chooser = page.waitForEvent("filechooser");
+      await q("importSeal").click();
+      await (await chooser).setFiles(path.join(fixtures, "mark.png"));
+      await q("sealName").fill("local-secret-seal");
+      await q("sealSize").fill("25.4");
+      await q("sealForm button[value=ok]").click();
+      await ready();
+      await q("overlays").click({ position: { x: 55, y: 75 } });
+      await ready();
+      assert.match(await q("count").innerText(), /普通章 1 页 · 骑缝章 4 页/);
+      const vector = await download();
+      await drop("roundtrip.pdf", vector);
+      await unlock("paperseal-test");
+      assert.notEqual(await pixels(), sourcePixels, "The downloaded page must visibly contain the new stamp");
+      const text = await page.evaluate(async () => {
+        const { editor } = await import("./editor-state.js");
+        return (await (await editor.pdf.getPage(1)).getTextContent()).items.map(i => i.str).join("");
+      });
+      assert.match(text, /Paperseal fixture/);
+      await q("overlays").click({ position: { x: 75, y: 95 } });
+      await ready();
+      await q("outputMode").selectOption("flat");
+      await q("outputSettings summary").click();
+      await q("dpi").selectOption("72");
+      await q("protection").selectOption("new");
+      await q("outputPass").fill("local-new-password");
+      const flat = await download();
+      await drop("raster-copy.pdf", flat);
+      await unlock("local-new-password");
+      await page.reload();
+      await ready();
+      assert.equal(await q("activeSeal option").count(), 1);
+      assert.equal(await q("total").innerText(), "—");
+      assert.ok(!/local-secret|paperseal-test|local-new-password|data:image/.test(await page.evaluate(() => JSON.stringify(localStorage))));
+      await q("rememberImages").check();
+      const rememberPicker = page.waitForEvent("filechooser");
+      await q("importSeal").click();
+      await (await rememberPicker).setFiles(path.join(fixtures, "mark.png"));
+      await q("sealForm button[value=ok]").click();
+      await ready();
+      await page.reload();
+      await ready();
+      assert.equal(await q("activeSeal option").count(), 2);
+      const picker = page.waitForEvent("filechooser");
+      await q("openEmpty").click();
+      await (await picker).setFiles(path.join(fixtures, "input.pdf"));
+      await ready();
+      await q("extraTools summary").click();
+      await q("stamp").click();
+      await q("savedImages .forget").click();
+      await ready();
+      await page.reload();
+      await ready();
+      assert.equal(await q("activeSeal option").count(), 1);
+      assert.deepEqual(errors, []);
+      assert.ok(requests.has("wasm/paperseal_web_bg.wasm"));
+      console.log("PASS", base, "encrypted drag/drop, visible overlay, preserved text, encrypted raster download, session cleanup;", requests.size, "static GET paths");
+    } catch (error) {
+      console.error(await q("status").textContent().catch(() => ""), errors);
+      throw error;
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+async function main() {
+  if (process.argv[2]) return verify(process.argv[2]);
+  const types = { ".mjs": "text/javascript", ".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".wasm": "application/wasm" };
+  const server = http.createServer((req, res) => {
+    const file = req.url.startsWith("/paperseal/") && files.get(req.url.slice("/paperseal/".length));
+    if (!file || req.method !== "GET") { res.writeHead(404).end(); return; }
+    res.setHeader("Content-Type", types[path.extname(file)] || "application/octet-stream");
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  try {
+    await verify("http://127.0.0.1:" + server.address().port + "/paperseal/");
+  } finally {
+    server.close();
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });
