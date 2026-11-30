@@ -1,4 +1,4 @@
-import { controls, work } from "./controls.js";
+import { status, work } from "./controls.js";
 import { bindPreview } from "./preview.js";
 import { bindMarkEditor } from "./mark-editor.js";
 import { bindImageLibrary, restoreLibrarySelection } from "./image-library-ui.js";
@@ -10,9 +10,9 @@ bindMarkEditor();
 bindImageLibrary();
 bindPlacement();
 bindDocumentActions();
-controls();
 
 work(async () => {
   await listenForDocumentEvents();
   await restoreLibrarySelection();
+  status("就绪");
 });

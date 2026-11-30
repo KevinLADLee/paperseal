@@ -30,7 +30,7 @@
     </div>
   </nav>
   <div class="stage" id="stage">
-    <div class="empty" id="empty"><div aria-hidden="true" class="sheet-icon"><i></i><i></i><i></i><b>印</b></div><h1>打开一份 PDF</h1><p>将 PDF 文件拖入窗口，或点击下方按钮选择</p><button id="openEmpty" class="primary">选择 PDF 文件</button></div>
+    <div class="empty" id="empty"><div aria-hidden="true" class="sheet-icon"><i></i><i></i><i></i><b>印</b></div><h1>打开一份 PDF</h1><p>将 PDF 文件拖入窗口，或点击下方按钮选择</p><button id="openEmpty" class="primary" disabled>选择 PDF 文件</button></div>
     <div id="paper" hidden><canvas id="canvas"></canvas><div id="overlays"></div></div>
   </div>
 </section>
@@ -39,7 +39,8 @@
 <div class="file-fields">
   <label for="open">PDF 文件</label>
   <span class="path source-file" id="sourcePath">未选择</span>
-  <button id="open" aria-label="选择 PDF 文件">选择…</button>
+  <button id="open" aria-label="选择 PDF 文件" disabled>选择…</button>
+  <input type="file" id="pdfFile" accept=".pdf,application/pdf" hidden>
 
   <label for="destination">保存位置</label>
   <select id="destination"><option value="source">源文件夹</option><option value="folder">指定目录</option><option value="dialog">每次另存为</option></select>
@@ -82,7 +83,7 @@
 <label id="outputPassRow" hidden>新密码<input type="password" id="outputPass" autocomplete="new-password"></label>
 </details>
 <section class="run-log"><h2>处理记录</h2><ol id="log"></ol></section>
-</aside></main><footer role="status" aria-live="polite" id="status">就绪</footer>
+</aside></main><footer role="status" aria-live="polite" id="status">正在加载编辑器…</footer>
 <dialog id="library" aria-labelledby="libraryTitle">
   <div class="library-head"><h2 id="libraryTitle">常用图片</h2><button id="closeLibrary" aria-label="关闭图片库">×</button></div>
   <div id="savedImages"></div>

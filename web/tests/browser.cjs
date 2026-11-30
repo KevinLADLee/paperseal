@@ -65,8 +65,35 @@ async function verify(base) {
       return fs.readFileSync(await file.path());
     }
     try {
-      await page.goto(base);
+      let startEditor, loadViewer;
+      const editorGate = new Promise(resolve => { startEditor = resolve; });
+      const viewerGate = new Promise(resolve => { loadViewer = resolve; });
+      await page.route("**/app.js", async route => { await editorGate; await route.fallback(); });
+      await page.route("**/vendor/pdf.min.mjs", async route => { await viewerGate; await route.fallback(); });
+      await page.goto(base, { waitUntil: "commit" });
+      await q("openEmpty").waitFor();
+      assert.ok(await q("openEmpty").isDisabled());
+      assert.ok(await q("open").isDisabled());
+      startEditor();
       await ready();
+      async function pick(id) {
+        const opened = page.waitForEvent("filechooser");
+        await q(id).click();
+        return opened;
+      }
+      const firstPicker = await pick("openEmpty");
+      assert.ok(await firstPicker.element().evaluate(el => el.isConnected));
+      // Dismissing the system dialog may produce no change event.
+      assert.ok(await q("open").isEnabled());
+      const inputPdf = path.join(fixtures, "input.pdf");
+      await (await pick("openEmpty")).setFiles(inputPdf);
+      loadViewer();
+      await ready();
+      assert.equal(await q("name").innerText(), "input.pdf");
+      assert.equal(await q("total").innerText(), "4");
+      await (await pick("open")).setFiles(inputPdf);
+      await ready();
+      assert.equal(await q("pdfFile").inputValue(), "");
       const cdp = await context.newCDPSession(page);
       const stage = await q("stage").boundingBox();
       const data = { items: [], files: [path.resolve(fixtures, "protected.pdf")], dragOperationsMask: 1 };
@@ -84,6 +111,11 @@ async function verify(base) {
       await ready();
       await q("overlays").click({ position: { x: 55, y: 75 } });
       await ready();
+      assert.match(await q("count").innerText(), /普通章 1 页 · 骑缝章 4 页/);
+      await (await pick("open")).setFiles(inputPdf);
+      await q("leaveDialog button[value=cancel]").click();
+      await ready();
+      assert.equal(await q("name").innerText(), "protected.pdf");
       assert.match(await q("count").innerText(), /普通章 1 页 · 骑缝章 4 页/);
       const vector = await download();
       await drop("roundtrip.pdf", vector);

@@ -5,9 +5,6 @@ import { applySetup } from "./mark-editor.js";
 import { emptyPageSettings } from "./classic.js";
 import { rasterPages } from "./stamp-options.js";
 import { isWeb, listenForFiles } from "./platform.js";
-import { getDocument, GlobalWorkerOptions } from "./vendor/pdf.min.mjs";
-
-GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.mjs", import.meta.url).href;
 
 let sourceId = null,
   savedState = "[]",
@@ -31,6 +28,8 @@ async function openPdf(droppedPath = null) {
   try {
     if (droppedPath && !(await mayLeave())) return;
     status("正在读取 " + opened.name);
+    const { getDocument, GlobalWorkerOptions } = await import("./vendor/pdf.min.mjs");
+    GlobalWorkerOptions.workerSrc = new URL("./vendor/pdf.worker.min.mjs", import.meta.url).href;
     const bytes = opened.bytes ?? Uint8Array.from(atob(opened.data), (c) => c.charCodeAt(0));
     const base = new URL("./vendor/", import.meta.url).href;
     const task = getDocument({
@@ -216,7 +215,17 @@ export function bindDocumentActions() {
       controls();
     }
   };
-  $("open").onclick = $("openEmpty").onclick = () => work(openPdf);
+  if (isWeb) {
+    const input = $("pdfFile");
+    $("open").onclick = $("openEmpty").onclick = () => input.click();
+    input.onchange = () => {
+      const file = input.files[0];
+      input.value = "";
+      if (file) work(() => openPdf(file));
+    };
+  } else {
+    $("open").onclick = $("openEmpty").onclick = () => work(openPdf);
+  }
   $("cancelPass").onclick = () => $("passwordDialog").close("cancel");
   $("outputMode").onchange = () => {
     syncOutput();

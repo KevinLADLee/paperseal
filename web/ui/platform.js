@@ -1,17 +1,6 @@
 import init, { plan } from "./wasm/paperseal_web.js";
 export const isWeb = true;
 
-function choosePdf() {
-  const input = document.createElement("input");
-  input.type = "file";
-  input.accept = ".pdf,application/pdf";
-  return new Promise((resolve) => {
-    input.onchange = () => resolve(input.files[0]);
-    input.oncancel = () => resolve(null);
-    input.click();
-  });
-}
-
 // Release the worker's document buffers and WASM heap after every export.
 function exportInWorker(args) {
   return new Promise((resolve, reject) => {
@@ -32,8 +21,7 @@ function exportInWorker(args) {
 export async function invoke(command, args) {
   switch (command) {
     case "open_pdf": {
-      const file = args.droppedPath || await choosePdf();
-      if (!file) return null;
+      const file = args.droppedPath;
       return { id: file, name: file.name, path: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
     }
     case "close_pdf":
