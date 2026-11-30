@@ -15,6 +15,8 @@ input{border:1px solid var(--line);border-radius:4px;color:var(--ink);background
 .library-head,.saved-row{display:flex;align-items:center;gap:8px}
 .library-head{justify-content:space-between;margin-bottom:14px}
 .library-head h2{margin:0}.library-head button{padding:2px 8px;font-size:19px}
+#manageLocalImages{display:block;margin-top:8px}
+#clearLocalImages{margin-top:10px}
 .saved-row{margin-bottom:7px}.saved-pick{display:flex;align-items:center;gap:12px;min-width:0;flex:1;text-align:left}
 .saved-pick img{width:54px;height:38px;object-fit:contain}.saved-pick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .forget{font-size:12px;padding:7px;color:#734834}#browseImage{margin-top:10px;width:100%}

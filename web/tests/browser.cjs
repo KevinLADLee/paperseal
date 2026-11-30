@@ -81,6 +81,11 @@ async function verify(base) {
         await q(id).click();
         return opened;
       }
+      async function openManager() {
+        await q("manageLocalImages").click();
+        await q("library").waitFor();
+        assert.equal(await q("libraryTitle").innerText(), "管理本地印章");
+      }
       const firstPicker = await pick("openEmpty");
       assert.ok(await firstPicker.element().evaluate(el => el.isConnected));
       // Dismissing the system dialog may produce no change event.
@@ -112,6 +117,10 @@ async function verify(base) {
       await q("overlays").click({ position: { x: 55, y: 75 } });
       await ready();
       assert.match(await q("count").innerText(), /普通章 1 页 · 骑缝章 4 页/);
+      await openManager();
+      assert.ok(await q("emptyLocalImages").isVisible(), "A session-only seal must stay outside the saved library");
+      assert.ok(await q("clearLocalImages").isDisabled());
+      await q("closeLibrary").click();
       await (await pick("open")).setFiles(inputPdf);
       await q("leaveDialog button[value=cancel]").click();
       await ready();
@@ -155,15 +164,50 @@ async function verify(base) {
       await (await picker).setFiles(path.join(fixtures, "input.pdf"));
       await ready();
       await q("extraTools summary").click();
-      await q("stamp").click();
-      await q("savedImages .forget").click();
+      await q("rememberImages").check();
+      await (await pick("signature")).setFiles(path.join(fixtures, "mark.png"));
       await ready();
+      await download();
+      await page.reload();
+      await ready();
+      assert.equal(await q("total").innerText(), "—");
+      await openManager();
+      const rows = q("savedImages .saved-row");
+      assert.equal(await rows.count(), 2);
+      await rows.locator("img").evaluateAll(imgs => Promise.all(imgs.map(img => img.decode())));
+      await rows.filter({hasText: "印章 ·"}).getByRole("button").click();
+      await ready();
+      assert.equal(await rows.count(), 1);
+      assert.match(await rows.innerText(), /签字图片/);
+      await q("closeLibrary").click();
+      assert.equal(await q("activeSeal option").count(), 1);
+      await page.reload();
+      await ready();
+      await openManager();
+      assert.equal(await rows.count(), 1);
+      await q("closeLibrary").click();
+      await q("rememberImages").check();
+      await (await pick("importSeal")).setFiles(path.join(fixtures, "mark.png"));
+      await q("sealForm button[value=ok]").click();
+      await ready();
+      await openManager();
+      page.once("dialog", dialog => dialog.dismiss());
+      await q("clearLocalImages").click();
+      await ready();
+      assert.equal(await rows.count(), 2);
+      page.once("dialog", dialog => dialog.accept());
+      await q("clearLocalImages").click();
+      await ready();
+      assert.ok(await q("emptyLocalImages").isVisible());
       await page.reload();
       await ready();
       assert.equal(await q("activeSeal option").count(), 1);
+      await openManager();
+      assert.equal(await rows.count(), 0);
+      assert.ok(await q("clearLocalImages").isDisabled());
       assert.deepEqual(errors, []);
       assert.ok(requests.has("wasm/paperseal_web_bg.wasm"));
-      console.log("PASS", base, "encrypted drag/drop, visible overlay, preserved text, encrypted raster download, session cleanup;", requests.size, "static GET paths");
+      console.log("PASS", base, "encrypted drag/drop, visible overlay, preserved text, encrypted raster download, session cleanup, saved library removal and clear;", requests.size, "static GET paths");
     } catch (error) {
       console.error(await q("status").textContent().catch(() => ""), errors);
       throw error;

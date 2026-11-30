@@ -37,7 +37,7 @@ export function syncSetup() {
   $("seamPick").checked = editor.classic.seamPages.includes(editor.current);
   $("pickCount").textContent = "（已选 " + editor.classic.seamPages.length + " 页，至少两页）";
   $("activeSeal").value = editor.classic.image ? String(editor.classic.image.id) : "";
-  for (const key of ["importSeal", "activeSeal", "folder", "destination", "outputMode"])
+  for (const key of ["importSeal", "manageLocalImages", "activeSeal", "folder", "destination", "outputMode"])
     $(key).disabled = editor.busy;
   $("destination").value = editor.destination;
   $("folderPath").hidden = editor.destination !== "folder";

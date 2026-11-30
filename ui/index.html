@@ -52,6 +52,7 @@
   <button id="importSeal">导入…</button>
 </div>
 <label id="rememberImagesRow" hidden><input id="rememberImages" type="checkbox" autocomplete="off">将之后导入的印章和签字保存在此浏览器</label>
+<button id="manageLocalImages" type="button" hidden disabled>管理本地印章</button>
 <div class="params" id="classicParams">
 <button id="calibrate" type="button" disabled>管理当前印章…</button>
 <label>不透明度 <span><input id="stampOpacity" type="number" min="0" max="100" value="100" required> %</span></label>
@@ -87,6 +88,8 @@
 <dialog id="library" aria-labelledby="libraryTitle">
   <div class="library-head"><h2 id="libraryTitle">常用图片</h2><button id="closeLibrary" aria-label="关闭图片库">×</button></div>
   <div id="savedImages"></div>
+  <p id="emptyLocalImages" class="hint" hidden>此浏览器还没有保存印章或签字图片。</p>
+  <button id="clearLocalImages" type="button" class="forget" hidden>清空本地图库</button>
   <button id="browseImage" class="primary">从文件选择…</button>
 </dialog>
 <dialog id="markSettings"><form id="markForm">

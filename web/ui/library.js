@@ -1,4 +1,5 @@
 import * as stored from "./stored-images.js";
+export { listImages as listSavedImages, clearSavedImages } from "./stored-images.js";
 
 const session = new Map();
 

@@ -26,6 +26,8 @@ async function transaction(mode, action) {
 }
 
 export const listImages = () => transaction("readonly", store => store.getAll());
+export { listImages as listSavedImages };
+export const clearSavedImages = () => transaction("readwrite", store => store.clear());
 export const forgetImage = id => transaction("readwrite", store => store.delete(id));
 export function rememberImage(group, image) {
   return transaction("readwrite", store => {

@@ -3,7 +3,8 @@ import { controls, status, syncSetup, work } from "./controls.js";
 import { drawOverlays } from "./preview.js";
 import { applySetup, change, setRepeat } from "./mark-editor.js";
 import { makeStamp } from "./classic.js";
-import { listImages, rememberImage, forgetImage } from "./library.js";
+import { listImages, listSavedImages, clearSavedImages, rememberImage, forgetImage } from "./library.js";
+import { isWeb } from "./platform.js";
 
 let tool = "stamp",
   libraryImages = [];
@@ -85,23 +86,48 @@ function browseImage() {
   $("imageFile").value = "";
   $("imageFile").click();
 }
-function drawLibrary() {
+async function afterRemoval(removedIds) {
+  if (removedIds.includes(editor.classic.image?.id)) {
+    const image = tool === "manage" ? null : { ...editor.classic.image, id: "session" };
+    editor.classic = { ...editor.classic, image };
+    rememberSetup();
+  }
+  await refreshLibrary();
+  await drawLibrary();
+}
+
+async function drawLibrary() {
+  const managing = tool === "manage";
+  const items = managing
+    ? (await listSavedImages()).sort((a, b) => b.used - a.used)
+    : libraryImages.filter(i => i.group === imageGroup(tool));
   const list = $("savedImages");
   list.replaceChildren();
-  $("libraryTitle").textContent = tool === "signature" ? "常用签字图片" : "常用印章";
-  for (const item of libraryImages.filter((i) => i.group === imageGroup(tool))) {
+  $("libraryTitle").textContent = managing ? "管理本地印章" : tool === "signature" ? "常用签字图片" : "常用印章";
+  $("emptyLocalImages").hidden = !managing || items.length > 0;
+  $("browseImage").hidden = managing;
+  const clear = $("clearLocalImages");
+  clear.hidden = !managing;
+  clear.disabled = !items.length;
+  clear.onclick = managing ? () => work(async () => {
+    if (!confirm("清空此浏览器保存的全部印章和签字图片？此操作无法撤销。")) return;
+    await clearSavedImages();
+    await afterRemoval(items.map(item => item.id));
+  }) : null;
+  for (const item of items) {
     const row = document.createElement("div");
     row.className = "saved-row";
-    const pick = document.createElement("button");
+    const pick = document.createElement(managing ? "div" : "button");
     pick.className = "saved-pick";
     pick.title = item.name;
     const img = document.createElement("img");
     img.src = item.url;
     img.alt = "";
     const name = document.createElement("span");
-    name.textContent = item.group === "stamp" ? sealLabel(item) : item.name;
+    const label = item.group === "stamp" ? sealLabel(item) : item.name;
+    name.textContent = managing ? labels[item.group] + " · " + label : label;
     pick.append(img, name);
-    pick.onclick = () => {
+    if (!managing) pick.onclick = () => {
       $("library").close();
       work(async () => {
         const registered = item.group === "stamp" && !item.mm ? await registerSeal(item) : item;
@@ -112,16 +138,11 @@ function drawLibrary() {
     forget.className = "forget";
     forget.textContent = "移除";
     forget.title = "从常用图片移除 " + item.name;
+    forget.setAttribute("aria-label", "移除" + labels[item.group] + " " + item.name);
     forget.onclick = () =>
       work(async () => {
         await forgetImage(item.id);
-        if (editor.classic.image?.id === item.id) {
-          // Preserve marks in the open document, but forget the choice for the next launch.
-          editor.classic = { ...editor.classic, image: { ...editor.classic.image, id: "session" } };
-          rememberSetup();
-        }
-        await refreshLibrary();
-        drawLibrary();
+        await afterRemoval([item.id]);
       });
     row.append(pick, forget);
     list.append(row);
@@ -167,6 +188,14 @@ async function useImage({ url, aspect, mm: registeredWidth }) {
 }
 
 export function bindImageLibrary() {
+  if (isWeb) {
+    $("manageLocalImages").hidden = false;
+    $("manageLocalImages").onclick = () => work(async () => {
+      tool = "manage";
+      await drawLibrary();
+      $("library").showModal();
+    });
+  }
   $("importSeal").onclick = () => {
     tool = "classic";
     browseImage();
@@ -196,8 +225,10 @@ export function bindImageLibrary() {
     $(kind).onclick = () => {
       tool = kind;
       if (libraryImages.some((i) => i.group === imageGroup(kind))) {
-        drawLibrary();
-        $("library").showModal();
+        work(async () => {
+          await drawLibrary();
+          $("library").showModal();
+        });
       } else browseImage();
     };
   $("browseImage").onclick = browseImage;

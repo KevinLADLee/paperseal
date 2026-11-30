@@ -10,6 +10,8 @@
 
 也可以直接打开[浏览器版纸印](https://kevinladlee.github.io/paperseal/)。拖入 PDF，导入印章并点击落章位置，然后点「盖章并下载副本」。PDF、印章和密码均在浏览器内处理。默认仅在当前标签页使用印章和签字，可在导入前勾选保存到本机图库。
 
+在「文件与印章」中点「管理本地印章」，随时可以查看、移除或清空此浏览器保存的印章和签字图片，无需打开 PDF。
+
 自部署需要 Rust、Python 3.9+ 和与锁文件匹配的 wasm-bindgen CLI。构建后，将 `dist-web/` 的内容放入任意 HTTPS 静态目录（本地调试可用 localhost），将 `.wasm` 作为 `application/wasm` 提供。静态主机只提供程序资源。
 
 ```sh
