@@ -1,0 +1,64 @@
+/*
+ * Selected light theme colors, copied verbatim from each registry.
+ * tweakcn (Apache-2.0, see LICENSE-tweakcn.txt)
+ * https://github.com/jnsahaj/tweakcn/blob/a3b47b37cba97dd637de517aab52c45ec0f83456/utils/theme-presets.ts
+ * shadcn/ui (MIT, see LICENSE-shadcn.txt)
+ * https://github.com/shadcn-ui/ui/blob/4101ec98af37e2d812f859e3f540bceafbbc5200/apps/v4/registry/themes.ts
+ * Only the colors are used. No remote styles, scripts or fonts.
+ */
+
+/* tweakcn · Supabase */
+:root, [data-theme="supabase"] {
+  --background: #fcfcfc;
+  --foreground: #171717;
+  --primary: #72e3ad;
+  --primary-foreground: #1e2723;
+  --muted: #ededed;
+  --border: #dfdfdf;
+  --destructive: #ca3214;
+  --subtle-text: #525252; /* popover-foreground */
+  --canvas: #f6f6f6; /* input */
+  --track: #202020; /* accent-foreground */
+}
+
+/* shadcn/ui · Mist + Blue */
+[data-theme="blue"] {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.148 0.004 228.8);
+  --primary: oklch(0.488 0.243 264.376);
+  --primary-foreground: oklch(0.97 0.014 254.604);
+  --muted: oklch(0.963 0.002 197.1);
+  --border: oklch(0.925 0.005 214.3);
+  --destructive: oklch(0.577 0.245 27.325);
+  --subtle-text: oklch(0.45 0.017 213.2); /* Mist 700 */
+  --canvas: oklch(0.987 0.002 197.1); /* sidebar */
+  --track: var(--primary);
+}
+
+/* tweakcn · Vercel */
+[data-theme="vercel"] {
+  --background: oklch(1.00 0 0); /* card */
+  --foreground: oklch(0 0 0);
+  --primary: oklch(0 0 0);
+  --primary-foreground: oklch(1.00 0 0);
+  --muted: oklch(0.94 0 0); /* secondary */
+  --border: oklch(0.92 0 0);
+  --destructive: oklch(0.63 0.19 23.03);
+  --subtle-text: oklch(0.44 0 0); /* muted-foreground */
+  --canvas: oklch(0.97 0 0); /* muted */
+  --track: var(--primary);
+}
+
+/* shadcn/ui · Stone + Teal */
+[data-theme="teal"] {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.147 0.004 49.25);
+  --primary: oklch(0.511 0.096 186.391);
+  --primary-foreground: oklch(0.984 0.014 180.72);
+  --muted: oklch(0.97 0.001 106.424);
+  --border: oklch(0.923 0.003 48.717);
+  --destructive: oklch(0.577 0.245 27.325);
+  --subtle-text: oklch(0.444 0.011 73.639); /* Stone 700 */
+  --canvas: oklch(0.985 0.001 106.423); /* sidebar */
+  --track: var(--primary);
+}

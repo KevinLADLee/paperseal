@@ -151,4 +151,33 @@
       <path transform="translate(72 -88)" d="M128,112a8,8,0,0,1,8,8v16h16a8,8,0,0,1,0,16H136v16a8,8,0,0,1-16,0V152H104a8,8,0,0,1,0-16h16V120A8,8,0,0,1,128,112Z"/>
     </g>
   </symbol>
+  <symbol id="palette" viewBox="0 0 256 256" fill="currentColor">
+    <path d="M200.77,53.89A103.27,103.27,0,0,0,128,24h-1.07A104,104,0,0,0,24,128c0,43,26.58,79.06,69.36,94.17A32,32,0,0,0,136,192a16,16,0,0,1,16-16h46.21a31.81,31.81,0,0,0,31.2-24.88,104.43,104.43,0,0,0,2.59-24A103.28,103.28,0,0,0,200.77,53.89Zm13,93.71A15.89,15.89,0,0,1,198.21,160H152a32,32,0,0,0-32,32,16,16,0,0,1-21.31,15.07C62.49,194.3,40,164,40,128a88,88,0,0,1,87.09-88h.9a88.35,88.35,0,0,1,88,87.25A88.86,88.86,0,0,1,213.81,147.6ZM140,76a12,12,0,1,1-12-12A12,12,0,0,1,140,76ZM96,100A12,12,0,1,1,84,88,12,12,0,0,1,96,100Zm0,56a12,12,0,1,1-12-12A12,12,0,0,1,96,156Zm88-56a12,12,0,1,1-12-12A12,12,0,0,1,184,100Z"/>
+  </symbol>
+  <symbol id="paperseal" viewBox="0 0 40 40">
+    <path fill="var(--primary)" d="M4 5a3 3 0 0 1 3-3h16.5a13.5 13.5 0 0 1 0 27H13L4 34Z"/>
+    <path fill="var(--foreground)" d="M4 17.5c0-2 1.2-3.9 3-4.7L21 7a6 6 0 0 1 8 5.65v8.08l-12.3 5.36v8.01c0 1.2-.6 2.02-1.8 2.43L7.3 39A2.5 2.5 0 0 1 4 36.6Z"/>
+    <path fill="var(--background)" d="m16.7 13.8 6.9-2.8c3.54-1.46 7.32 1.15 7.32 5.06 0 2.18-1.37 4.33-3.55 5.22L16.7 25.7Z"/>
+  </symbol>
+  <symbol id="signedPaper" viewBox="0 0 220 165" fill="none">
+    <g stroke="var(--border)" stroke-width="1.25">
+      <rect x="72" y="24" width="103" height="126" rx="10" fill="var(--muted)" transform="rotate(12 124 87)"/>
+      <rect x="60" y="19" width="103" height="126" rx="10" fill="var(--background)" transform="rotate(3 111 82)"/>
+      <g transform="rotate(-9 98 80)">
+        <path fill="var(--background)" d="M56 15h67l26 26v91a10 10 0 0 1-10 10H56a10 10 0 0 1-10-10V25a10 10 0 0 1 10-10Z"/>
+        <path fill="var(--muted)" d="M123 15v18a8 8 0 0 0 8 8h18Z" stroke-linejoin="round"/>
+        <g stroke-linecap="round">
+          <path d="M63 39h32" stroke="var(--foreground)" stroke-width="5"/>
+          <path d="M63 58h69M63 70h53M63 82h69M63 94h32" stroke-width="4"/>
+          <path d="M62 121h65"/>
+          <path d="M61 116c12-5 25-29 16-22-6 4-12 29-6 25 8-4 15-18 10-16-4 2-7 19 1 13l10-9q-6 12 2 7c7-6 0 4 10 0l5-2" stroke="var(--foreground)" stroke-width="1.85" stroke-linejoin="round"/>
+        </g>
+      </g>
+    </g>
+    <g transform="translate(158 119) rotate(10)">
+      <circle r="33" fill="var(--primary)" stroke="var(--background)" stroke-width="3"/>
+      <circle r="25.5" stroke="var(--primary-foreground)" stroke-width="1.5" stroke-dasharray="1.25 2.4"/>
+      <path d="m-11 0 8 8 15-16" stroke="var(--primary-foreground)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </symbol>
 </svg>

@@ -29,6 +29,12 @@ npm install --prefix .local-tools/browser-test --no-audit --no-fund playwright-c
 NODE_PATH="$PWD/.local-tools/browser-test/node_modules" PAPERSEAL_BROWSER=chrome node web/tests/browser.cjs
 ```
 
+网页的[配色变量](web/ui/themes.css)取自 [tweakcn 浅色主题](https://github.com/jnsahaj/tweakcn/blob/a3b47b37cba97dd637de517aab52c45ec0f83456/utils/theme-presets.ts)和 [shadcn/ui 色板](https://github.com/shadcn-ui/ui/blob/4101ec98af37e2d812f859e3f540bceafbbc5200/apps/v4/registry/themes.ts)。更新配色后，按自部署说明启动本机预览，在另一个终端检查窄屏、禁用本地存储、刷新恢复和切换主题时的文档与印章位置。
+
+```sh
+NODE_PATH="$PWD/.local-tools/browser-test/node_modules" PAPERSEAL_BROWSER=chrome node web/tests/themes.cjs http://127.0.0.1:4173/
+```
+
 ## 测试与 Debian 打包
 
 用下列命令测试盖章布局及 PDF 导出，并生成本机的 Debian 安装包。
