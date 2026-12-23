@@ -5,7 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
   <script src="./file-drop.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#fffefa">
   <title>纸印 PaperSeal · PDF 盖章</title>
   <link rel="icon" href="./seal.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
@@ -55,10 +55,10 @@
     <div id="stage">
       <section id="empty">
         <img src="./illustration.svg" alt="" draggable="false">
-        <h1>打开一份 PDF</h1>
-        <p><span>拖拽 PDF 文件到这里，或</span>从设备中选择文件</p>
+        <h1>打开 PDF，开始盖章</h1>
+        <p><span>将文件拖到这里，或</span>从设备中选择 PDF</p>
         <button id="openEmpty" class="primary" disabled><svg><use href="#folder"/></svg>选择 PDF 文件</button>
-        <button id="tryExample" disabled><svg><use href="#file"/></svg>试用示例文档<svg><use href="#arrow"/></svg></button>
+        <button id="tryExample" disabled>试用示例文档<svg><use href="#arrow"/></svg></button>
       </section>
       <div id="paper" hidden><canvas id="canvas"></canvas><div id="overlays"></div></div>
     </div>
@@ -89,12 +89,12 @@
             <button id="calibrate" title="编辑印章名称与尺寸" aria-label="编辑印章" disabled><svg><use href="#pencil"/></svg></button>
           </div>
           <button id="importSeal" disabled>
-            <span><svg><use href="#plus"/></svg>导入印章</span>
-            <small>支持 PNG、JPG 图片</small>
+            <svg><use href="#imagePlus"/></svg>
+            <span>导入印章<small>支持 PNG、JPG 图片</small></span>
           </button>
           <input type="file" id="imageFile" accept="image/png,image/jpeg" hidden>
           <div class="remember">
-            <label id="rememberImagesRow"><input id="rememberImages" type="checkbox" autocomplete="off">将新导入的图片保存到此浏览器</label>
+            <label id="rememberImagesRow"><input id="rememberImages" type="checkbox" autocomplete="off">将导入的图片保存在此浏览器</label>
             <button data-dialog="privacyDialog" aria-label="了解本地保存"><svg><use href="#info"/></svg></button>
           </div>
           <button id="replacePrimary" class="outline" hidden>替换本合同主章</button>
