@@ -30,10 +30,106 @@ async function dropLocalFiles(page, paths) {
   }
 }
 
+async function verifyTouch(page, base) {
+  const q = id => page.locator("#" + id);
+  const ready = () => page.waitForFunction(() => !document.querySelector("#open").disabled);
+  const cdp = await page.context().newCDPSession(page);
+  async function swipe(x, y, dx, dy) {
+    // Send real touch input so the browser can cancel presses to pan the PDF.
+    await cdp.send("Input.dispatchTouchEvent", { type:"touchStart", touchPoints:[{ x, y }] });
+    for (let n = 1; n <= 5; n++) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type:"touchMove", touchPoints:[{ x:x + n * dx / 5, y:y + n * dy / 5 }],
+      });
+    }
+    // End the gesture at rest. A high-velocity fling suppresses the next tap in Chrome.
+    await new Promise(resolve => setTimeout(resolve, 140));
+    await cdp.send("Input.dispatchTouchEvent", { type:"touchEnd", touchPoints:[] });
+    await ready();
+  }
+  await page.setViewportSize({ width:390, height:844 });
+  await page.goto(base);
+  await q("tryExample").tap();
+  await ready();
+  assert.equal(await q("total").innerText(), "3");
+  const paper = await q("paper").boundingBox();
+  assert.ok(paper.x >= 0 && paper.x + paper.width <= 391);
+  const x = paper.x + paper.width / 2, y = paper.y + paper.height / 2;
+  await swipe(x, y, 10, -70);
+  assert.match(await q("count").textContent(), /普通章 0 页/);
+  await page.touchscreen.tap(x, y);
+  await ready();
+  const mark = q("paper .mark.selected");
+  const initial = await mark.boundingBox();
+  await swipe(x, y, 40, 75);
+  assert.ok((await mark.boundingBox()).y > initial.y + 60);
+  await q("undo").tap();
+  await ready();
+  assert.ok(Math.abs((await mark.boundingBox()).y - initial.y) < 1);
+  await q("redo").tap();
+  await ready();
+  assert.ok((await mark.boundingBox()).y > initial.y + 60);
+  await q("remove").tap();
+  await ready();
+  assert.match(await q("count").textContent(), /普通章 0 页/);
+  assert.ok(await q("redo").isDisabled());
+  await page.setViewportSize({ width:844, height:390 });
+  await q("zoom").selectOption("width");
+  assert.ok(await q("zoomIn").isDisabled(), "Fit width is already larger than 300% in landscape");
+  await q("zoomOut").tap();
+  assert.equal(await q("zoom").inputValue(), "3");
+  await q("zoom").selectOption("fit");
+  await page.setViewportSize({ width:390, height:844 });
+  await q("showSettings").tap();
+  await q("seamMode").selectOption("none");
+  await ready();
+  await q("panelDone").tap();
+  assert.ok(await q("save").isDisabled());
+  // Moving to a real document must not apply the demonstration stamp.
+  await q("pdfFile").setInputFiles(path.join(fixtures, "input.pdf"));
+  await q("leaveDialog button[value=discard]").tap();
+  await ready();
+  assert.equal(await q("activeSeal option").count(), 1);
+  assert.equal(await q("seamMode").inputValue(), "all", "Trial settings should not affect actual documents");
+  await q("showLibrary").tap();
+  const chooser = page.waitForEvent("filechooser");
+  await q("importSeal").tap();
+  await (await chooser).setFiles(path.join(fixtures, "mark.png"));
+  await q("rememberSeal").check();
+  await q("sealForm button[value=ok]").tap();
+  await ready();
+  await q("panelDone").tap();
+  await page.reload();
+  await ready();
+  assert.equal(await q("activeSeal option").count(), 2);
+  assert.equal(await q("total").textContent(), "—");
+  const savedSeal = await q("activeSeal").inputValue();
+  assert.ok(savedSeal);
+  await page.setViewportSize({ width:820, height:1180 });
+  await q("tryExample").tap();
+  await ready();
+  assert.equal(await q("activeSeal").inputValue(), "example", "The sample must not use a saved seal");
+  await q("pdfFile").setInputFiles(path.join(fixtures, "input.pdf"));
+  await ready();
+  assert.equal(await q("activeSeal").inputValue(), savedSeal);
+  await q("overlays").tap();
+  await ready();
+  await q("next").tap();
+  await q("overlays").tap();
+  await ready();
+  assert.match(await q("count").textContent(), /普通章 2 页/);
+  const downloaded = page.waitForEvent("download");
+  await q("save").tap();
+  const result = await downloaded;
+  assert.equal(await result.failure(), null);
+  assert.match(result.suggestedFilename(), /已盖章\.pdf$/);
+  await cdp.detach();
+}
+
 async function verify(base) {
   const browser = await chromium.launch({ channel: process.env.PAPERSEAL_BROWSER || undefined });
   try {
-    const context = await browser.newContext({ serviceWorkers: "block" });
+    const context = await browser.newContext({ serviceWorkers: "block", hasTouch: true });
     const requests = new Set(), errors = [];
     await context.route("**/*", async route => {
       const req = route.request();
@@ -169,8 +265,8 @@ async function verify(base) {
       assert.match(text, /Paperseal fixture/);
       await q("overlays").click({ position: { x: 75, y: 95 } });
       await ready();
-      await q("outputMode").selectOption("flat");
       await q("outputSettings summary").click();
+      await q("outputMode").selectOption("flat");
       await q("dpi").selectOption("72");
       await q("protection").selectOption("new");
       await q("outputPass").fill("local-new-password");
@@ -237,9 +333,10 @@ async function verify(base) {
       await openManager();
       assert.equal(await rows.count(), 0);
       assert.ok(await q("clearLocalImages").isDisabled());
+      await verifyTouch(page, base);
       assert.deepEqual(errors, []);
       assert.ok(requests.has("wasm/paperseal_web_bg.wasm"));
-      console.log("PASS", base, "encrypted drag/drop, visible overlay, preserved text, encrypted raster download, session cleanup, saved library removal and clear;", requests.size, "static GET paths");
+      console.log("PASS", base, "encrypted drag/drop, visible overlay, preserved text, encrypted raster download, local library, phone gestures, undo/redo, tablet export;", requests.size, "static GET paths");
     } catch (error) {
       console.error(await q("status").textContent().catch(() => ""), errors);
       throw error;
@@ -251,7 +348,7 @@ async function verify(base) {
 
 async function main() {
   if (process.argv[2]) return verify(process.argv[2]);
-  const types = { ".mjs": "text/javascript", ".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".wasm": "application/wasm" };
+  const types = { ".svg": "image/svg+xml", ".pdf": "application/pdf", ".png": "image/png", ".mjs": "text/javascript", ".js": "text/javascript", ".html": "text/html", ".css": "text/css", ".wasm": "application/wasm" };
   const server = http.createServer((req, res) => {
     const file = req.url.startsWith("/paperseal/") && files.get(req.url.slice("/paperseal/".length));
     if (!file || req.method !== "GET") { res.writeHead(404).end(); return; }

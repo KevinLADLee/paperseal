@@ -5,6 +5,7 @@ import { applySetup } from "./mark-editor.js";
 import { emptyPageSettings } from "./classic.js";
 import { rasterPages } from "./stamp-options.js";
 import { isWeb, listenForFiles } from "./platform.js";
+import { prepareDocumentSeal } from "./image-library-ui.js";
 
 let sourceId = null,
   savedState = "[]",
@@ -19,7 +20,7 @@ async function chooseFolder() {
   }
 }
 
-async function openPdf(droppedPath = null) {
+export async function openPdf(droppedPath = null, exampleSeal = null) {
   if (!droppedPath && !(await mayLeave())) return;
   const opened = await invoke("open_pdf", { droppedPath });
   if (!opened) return;
@@ -87,6 +88,7 @@ async function openPdf(droppedPath = null) {
     editor.current = 0;
     editor.selected = -1;
     editor.history = [];
+    if (isWeb) editor.redo = [];
     editor.marks = [];
     editor.placements = [];
     editor.assets = [];
@@ -97,7 +99,11 @@ async function openPdf(droppedPath = null) {
     $("zoom").value = "fit";
     $("stage").scrollTo(0, 0);
     editor.classic = { ...editor.classic, ...emptyPageSettings() };
-    $("sourcePath").textContent = $("sourcePath").title = opened.path;
+    if (isWeb) {
+      prepareDocumentSeal(exampleSeal);
+      syncOutput();
+    }
+    else $("sourcePath").textContent = $("sourcePath").title = opened.path;
     $("name").textContent = opened.name;
     $("name").title = opened.name;
     if (old) {
@@ -147,6 +153,7 @@ function syncOutput() {
 }
 
 function logResult(message) {
+  if (isWeb) return;
   const item = document.createElement("li");
   item.textContent = message;
   $("log").prepend(item);
@@ -181,7 +188,7 @@ async function saveDocument() {
   });
   if (path) {
     editor.hasSavedCopy = true;
-    $("openOutput").title = "打开此副本所在的文件夹：" + path;
+    if (!isWeb) $("openOutput").title = "打开此副本所在的文件夹：" + path;
     savedState = JSON.stringify(editor.marks);
     logResult("已盖章 · " + path);
     status((isWeb ? "已开始下载副本 · " : "副本已保存至 ") + path);
@@ -207,20 +214,6 @@ async function mayLeave() {
 
 export function bindDocumentActions() {
   if (isWeb) {
-    for (const el of [document.querySelector('label[for="destination"]'), $("destination"), $("folder"), $("openOutput")]) el.hidden = true;
-    $("rememberImagesRow").hidden = false;
-    $("save").textContent = "盖章并下载副本";
-  }
-  $("folder").onclick = () => work(chooseFolder);
-  $("destination").onchange = (e) => {
-    const value = e.target.value;
-    if (value === "folder" && !editor.folderPath) work(chooseFolder);
-    else {
-      editor.destination = value;
-      controls();
-    }
-  };
-  if (isWeb) {
     const input = $("pdfFile");
     $("open").onclick = $("openEmpty").onclick = () => input.click();
     input.onchange = () => {
@@ -229,6 +222,16 @@ export function bindDocumentActions() {
       if (file) work(() => openPdf(file));
     };
   } else {
+    $("folder").onclick = () => work(chooseFolder);
+    $("destination").onchange = (e) => {
+      const value = e.target.value;
+      if (value === "folder" && !editor.folderPath) work(chooseFolder);
+      else {
+        editor.destination = value;
+        controls();
+      }
+    };
+    $("openOutput").onclick = () => work(() => invoke("open_output_folder"));
     $("open").onclick = $("openEmpty").onclick = () => work(openPdf);
   }
   $("cancelPass").onclick = () => $("passwordDialog").close("cancel");
@@ -239,7 +242,6 @@ export function bindDocumentActions() {
   $("protection").onchange = () => {
     $("outputPassRow").hidden = $("protection").value !== "new";
   };
-  $("openOutput").onclick = () => work(() => invoke("open_output_folder"));
   $("save").onclick = () =>
     work(async () => {
       try {

@@ -4,15 +4,16 @@ import { drawOverlays, render } from "./preview.js";
 import { defaults, documentStamps, makeStamp } from "./classic.js";
 import { targetPages, horizontalEdge, defaultStyle, styledImage } from "./stamp-options.js";
 
+export function snapshot() {
+  const { marks, selected, current, classic } = editor;
+  return { marks, selected, current, classic };
+}
+
 export async function change(next, focus, record = true, nextSetup = editor.classic) {
   const plan = await invoke("plan", { pages: editor.pages, marks: next });
   if (record) {
-    editor.history.push({
-      marks: editor.marks,
-      selected: editor.selected,
-      current: editor.current,
-      classic: editor.classic,
-    });
+    editor.history.push(snapshot());
+    editor.redo.length = 0;
     if (editor.history.length > 100) editor.history.shift();
   }
   editor.marks = next;

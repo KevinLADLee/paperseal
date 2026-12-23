@@ -15,6 +15,20 @@ cargo run --locked -p pdf-seal
 
 `prepare.py` 首次下载固定版本的 PDF.js 并校验 SHA-512，之后复用缓存。修改 `ui/` 后重新运行该脚本。
 
+## 开发与测试网页版
+
+按[自部署网页版](README.md#自部署网页版)安装 Rust 的 wasm32 目标和对应版本的 wasm-bindgen。网页构建时，`web/ui/` 覆盖 `ui/` 中的桌面入口、样式和平台适配。两端共用 `ui/dialogs.html` 和编辑逻辑。网页入口 `web/ui/workspace.js` 负责窄屏面板、缩放按钮、示例和印章状态。PDF.js、字体资源和 Rust WebAssembly 都从当前站点加载。新增功能时不要使用远程 CDN、统计脚本或上传接口。
+
+在装有 Chrome 和 Node.js 的环境中运行以下命令。测试会启动只绑定回环地址的临时 HTTP 服务，按 GitHub Pages 的 `/paperseal/` 子路径加载网页。测试只使用合成文件，检查实际下载的 PDF、触摸拖动和翻页、撤销与重做、图库保存与删除，并拒绝静态文件清单以外的请求。
+
+```sh
+export PAPERSEAL_QA_DIR="$PWD/qa-output/fixtures"
+cargo test --locked -p seal-core
+python3 tools/prepare.py --web
+npm install --prefix .local-tools/browser-test --no-audit --no-fund playwright-core@1.56.1
+NODE_PATH="$PWD/.local-tools/browser-test/node_modules" PAPERSEAL_BROWSER=chrome node web/tests/browser.cjs
+```
+
 ## 测试与 Debian 打包
 
 用下列命令测试盖章布局及 PDF 导出，并生成本机的 Debian 安装包。

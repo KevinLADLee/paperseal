@@ -17,6 +17,7 @@ if (preferences.cfg) delete preferences.cfg.stampWidth;
 
 export const editor = {
   pdf: null,
+  beforeExample: null,
   pages: [],
   current: 0,
   assets: [],
@@ -24,6 +25,7 @@ export const editor = {
   placements: [],
   selected: -1,
   history: [],
+  redo: [],
   busy: false,
   repeat: false,
   brush: null,
@@ -35,6 +37,7 @@ export const editor = {
 };
 
 export function rememberSetup() {
+  if (editor.beforeExample) return;
   try {
     localStorage.setItem(
       "paperseal.setup",

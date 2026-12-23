@@ -1,10 +1,11 @@
 import { $, clamp, editor, rememberSetup, usingOtherSeal } from "./editor-state.js";
 import { controls, status, work } from "./controls.js";
 import { drawOverlays, render } from "./preview.js";
-import { applySetup, change, modify, setRepeat } from "./mark-editor.js";
+import { applySetup, change, modify, setRepeat, snapshot } from "./mark-editor.js";
 import { scopePages, makeStamp } from "./classic.js";
 import { horizontalEdge } from "./stamp-options.js";
 import { populateSealList } from "./image-library-ui.js";
+import { isWeb } from "./platform.js";
 
 let drag = null,
   placingClicks = false;
@@ -158,6 +159,31 @@ function move(e) {
   el.style.top = (100 * drag.y * (page.height - p.height)) / page.height + "%";
 }
 
+function stepHistory(redo) {
+  const from = redo ? editor.redo : editor.history;
+  const last = from.at(-1);
+  if (!last || drag) return;
+  return work(async () => {
+    const before = snapshot();
+    editor.current = last.current;
+    try {
+      await change(last.marks, last.selected, false, { ...last.classic, image: editor.classic.image });
+    } catch (error) {
+      editor.current = before.current;
+      throw error;
+    }
+    from.pop();
+    if (isWeb) (redo ? editor.history : editor.redo).push(before);
+    editor.nextClickAdds = false;
+    if (editor.repeat && editor.brush?.classic)
+      editor.brush = editor.classic.image ? await makeStamp(editor.classic, editor.assets) : null;
+    populateSealList();
+    rememberSetup();
+    await render();
+    status(redo ? "已重做" : "已撤销上一步");
+  });
+}
+
 export function bindPlacement() {
   layer.tabIndex = -1;
   $("remove").onclick = removeSelected;
@@ -168,27 +194,34 @@ export function bindPlacement() {
       e.preventDefault();
       return;
     }
-    if (e.key !== "Delete" || e.repeat || editor.busy || !editor.marks[editor.selected]) return;
     if (e.target.isContentEditable || e.target.closest?.("input, textarea, select")) return;
+    if (isWeb && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      if (!e.repeat) stepHistory(e.shiftKey);
+      return;
+    }
+    if (e.key !== "Delete" || e.repeat || editor.busy || !editor.marks[editor.selected]) return;
     e.preventDefault();
     removeSelected();
   });
-  $("undo").onclick = () =>
-    work(async () => {
-      const last = editor.history.at(-1);
-      if (!last) return;
-      editor.current = last.current;
-      await change(last.marks, last.selected, false, { ...last.classic, image: editor.classic.image });
-      editor.history.pop();
-      editor.nextClickAdds = false;
-      if (editor.repeat && editor.brush?.classic)
-        editor.brush = editor.classic.image ? await makeStamp(editor.classic, editor.assets) : null;
-      populateSealList();
-      rememberSetup();
-      await render();
-      status("已撤销上一步");
-    });
-  layer.onpointerdown = (e) => {
+  $("undo").onclick = () => stepHistory(false);
+  if (isWeb) $("redo").onclick = () => stepHistory(true);
+  // Let the browser pan or pinch the page before treating a finger press as a stamp.
+  // A press directly on a mark still starts a drag immediately.
+  let tap = null;
+  function cancelGesture() {
+    tap = null;
+    if (drag) {
+      drag = null;
+      drawOverlays();
+    }
+  }
+  if (isWeb) {
+    document.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch" && !e.isPrimary) cancelGesture();
+    }, true);
+  }
+  function press(e) {
     if (
       (editor.busy && !placingClicks) ||
       drag ||
@@ -197,13 +230,21 @@ export function bindPlacement() {
       layer.parentElement.dataset.page !== String(editor.current)
     )
       return;
+    const hit = e.target.closest(".mark");
+    if (isWeb && e.pointerType === "touch" && e.type === "pointerdown") {
+      if (!e.isPrimary) return;
+      if (editor.repeat || !hit) {
+        tap = { id: e.pointerId, x: e.clientX, y: e.clientY, page: editor.current, pdf: editor.pdf };
+        layer.setPointerCapture(e.pointerId);
+        return;
+      }
+    }
     layer.focus({ preventScroll: true });
     if (editor.repeat) {
       if (editor.brush) enqueueStamp(e);
       return;
     }
     if (editor.busy) return;
-    const hit = e.target.closest(".mark");
     if (hit) editor.selected = Number(hit.dataset.mark);
     const p =
       hit?.placement ??
@@ -222,15 +263,21 @@ export function bindPlacement() {
     controls();
     const [x, y] = pointer(e);
     drag = { p, dx: hit ? x - p.x : p.width / 2, dy: hit ? y - p.y : p.height / 2, id: e.pointerId };
-    layer.setPointerCapture(e.pointerId);
+    if (e.type === "pointerdown") layer.setPointerCapture(e.pointerId);
+    move(e);
+  }
+  layer.onpointerdown = press;
+  layer.onpointermove = (e) => {
+    if (tap?.id === e.pointerId && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap = null;
     move(e);
   };
-  layer.onpointermove = move;
-  layer.onpointercancel = () => {
-    drag = null;
-    drawOverlays();
-  };
+  layer.onpointercancel = cancelGesture;
   layer.onpointerup = (e) => {
+    if (tap?.id === e.pointerId) {
+      const { page, pdf } = tap;
+      tap = null;
+      if (page === editor.current && pdf === editor.pdf) press(e);
+    }
     if (!drag || drag.id !== e.pointerId) return;
     move(e);
     const { x, y, along } = drag;

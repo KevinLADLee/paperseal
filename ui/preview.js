@@ -1,5 +1,6 @@
 import { $, clamp, editor, labels } from "./editor-state.js";
 import { controls, status } from "./controls.js";
+import { isWeb } from "./platform.js";
 
 let renderVersion = 0,
   rendering = null;
@@ -53,6 +54,15 @@ function viewportCenter() {
   ];
 }
 
+export function fitScales(meta) {
+  const stage = $("stage");
+  const style = isWeb && getComputedStyle(stage);
+  const insetX = isWeb ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) : 68;
+  const insetY = isWeb ? parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) : 54;
+  const width = (stage.clientWidth - insetX) / meta.width;
+  return { width, fit: Math.min(width, (stage.clientHeight - insetY) / meta.height) };
+}
+
 export async function render(center) {
   if (!editor.pdf) return;
   const version = ++renderVersion;
@@ -62,14 +72,11 @@ export async function render(center) {
     if (version !== renderVersion) return;
     const meta = editor.pages[editor.current],
       stage = $("stage");
-    const scale = Math.min(
-      (stage.clientWidth - 68) / meta.width,
-      (stage.clientHeight - 54) / meta.height
-    );
+    const { width, fit } = fitScales(meta);
     const mode = $("zoom").value;
     const displayScale = Math.max(
-      0.05,
-      mode === "width" ? (stage.clientWidth - 68) / meta.width : scale * (Number(mode) || 1)
+      isWeb ? 1 / Math.max(meta.width, meta.height) : 0.05,
+      mode === "width" ? width : fit * (Number(mode) || 1)
     );
     const paper = $("paper");
     paper.dataset.page = editor.current;
@@ -88,8 +95,17 @@ export async function render(center) {
     // A separate canvas also isolates cancelled renders while rapidly paging.
     const canvas = document.createElement("canvas");
     canvas.id = "canvas";
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    const viewport = page.getViewport({ scale: displayScale * ratio });
+    // Limit the preview bitmap on mobile without changing paper or stamp coordinates.
+    const ratio = Math.min(window.devicePixelRatio || 1, isWeb ? 3 : 2);
+    let bitmapScale = displayScale * ratio;
+    if (isWeb) {
+      bitmapScale = Math.min(
+        bitmapScale,
+        4096 / Math.max(meta.width, meta.height),
+        Math.sqrt(8_000_000 / (meta.width * meta.height))
+      );
+    }
+    const viewport = page.getViewport({ scale: bitmapScale });
     canvas.width = Math.max(1, Math.ceil(viewport.width));
     canvas.height = Math.max(1, Math.ceil(viewport.height));
     $("canvas").replaceWith(canvas);

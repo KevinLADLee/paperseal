@@ -2,6 +2,7 @@ import * as stored from "./stored-images.js";
 export { listImages as listSavedImages, clearSavedImages } from "./stored-images.js";
 
 const session = new Map();
+let nextId = 0;
 
 export async function listImages() {
   // Sandboxed/private browsers can still use the session library.
@@ -9,14 +10,14 @@ export async function listImages() {
   return [...saved, ...session.values()];
 }
 
-export async function rememberImage(group, image) {
+export async function rememberImage(group, image, persist) {
   const existing = (await listImages()).find(item => item.group === group && item.url === image.url);
-  if (document.getElementById("rememberImages").checked || (existing && !session.has(existing.id))) {
+  if (persist || (existing && !session.has(existing.id))) {
     await stored.rememberImage(group, image);
     session.delete(existing?.id);
     return;
   }
-  const id = existing && session.has(existing.id) ? existing.id : crypto.randomUUID();
+  const id = existing?.id ?? "session-" + ++nextId;
   session.set(id, { ...image, group, id, used: Date.now() });
 }
 

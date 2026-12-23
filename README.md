@@ -2,15 +2,30 @@
 
 # 纸印 Paperseal
 
-给一份多页 PDF 盖骑缝章，在签章页点一下放上完整印章，再存成一份新 PDF。文件、印章和签字图片都留在自己的电脑上。
+在手机、iPad 或电脑上给 PDF 盖章。支持普通章、跨页骑缝章和签字图片。文档和印章在当前设备处理，导出时生成新 PDF，保留原文件。
 
-[下载最新版](https://github.com/KevinLADLee/paperseal/releases/latest) · [第一次盖章](#第一次盖章) · [反馈问题](https://github.com/KevinLADLee/paperseal/issues)
+[打开网页版](https://kevinladlee.github.io/paperseal/) · [下载桌面版](https://github.com/KevinLADLee/paperseal/releases/latest) · [反馈问题](https://github.com/KevinLADLee/paperseal/issues)
 
-## 浏览器版与自部署
+## 在浏览器中盖章
 
-也可以直接打开[浏览器版纸印](https://kevinladlee.github.io/paperseal/)。拖入 PDF，导入印章并点击落章位置，然后点「盖章并下载副本」。PDF、印章和密码均在浏览器内处理。默认仅在当前标签页使用印章和签字，可在导入前勾选保存到本机图库。
+打开[网页版纸印](https://kevinladlee.github.io/paperseal/)，点「试用示例文档」即可用三页示例协议和示例章试盖。换成自己的 PDF 时不会沿用示例章。
 
-在「文件与印章」中点「管理本地印章」，随时可以查看、移除或清空此浏览器保存的印章和签字图片，无需打开 PDF。
+1. 点「选择 PDF 文件」，电脑上也可以直接把 PDF 拖进窗口。
+2. 在「印章库」中导入 PNG 或 JPG，填写实物宽度，圆章填直径。建议先裁去多余空白。为控制移动设备的内存用量，网页会将长边超过 2048 像素的图片等比缩小后使用。
+3. 轻点 PDF 放置普通章，按住印章拖动。可双指缩放查看细节。多页 PDF 默认加盖骑缝章，在「盖章设置」中可以关闭或更改参与页，在「更多设置」中可改页边和分组。
+4. 检查每一页，点「导出 PDF」。如需整页图片或新密码，可先展开「导出设置」。
+
+手机和较窄的平板上，印章库、设置和导出位于屏幕底部。电脑上可按 Ctrl+Z 撤销、Ctrl+Shift+Z 重做，Mac 使用 Command 键。
+
+![浏览器版纸印在示例协议中放置普通章和骑缝章](docs/images/paperseal-web.png)
+
+### 本地图库和隐私
+
+PDF、印章、签字图片和密码不会上传。导入的图片默认只在当前标签页使用。登记印章时可勾选「保存到此浏览器，方便下次使用」，也可以在导入前选择保存后续图片。印章名称、图片和实物宽度会保存在当前站点的 IndexedDB 中。页面只把印章选择和外观等偏好写入 localStorage。
+
+图库不会跨设备、浏览器或不同网站同步。共用设备请勿保存。点「印章库 → 管理」可单独移除或清空图库。清除站点数据或结束隐私浏览可能丢失图库，请保留原图。
+
+### 自部署网页版
 
 自部署需要 Rust、Python 3.9+ 和与锁文件匹配的 wasm-bindgen CLI。构建后，将 `dist-web/` 的内容放入任意 HTTPS 静态目录（本地调试可用 localhost），将 `.wasm` 作为 `application/wasm` 提供。静态主机只提供程序资源。
 
@@ -18,9 +33,12 @@
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version 0.2.130 --locked
 python3 tools/prepare.py --web
+python3 -m http.server 4173 --bind 127.0.0.1 --directory dist-web
 ```
 
-## 第一次盖章
+在本机打开 [http://127.0.0.1:4173](http://127.0.0.1:4173/)。多设备使用时，将同一份静态文件部署到自己的 HTTPS 站点。建议使用独立站点，避免与无关应用共享同源存储。
+
+## 桌面版第一次盖章
 
 1. 打开纸印，点击「选择 PDF 文件」。当前源码构建的桌面版也支持将一份 PDF 拖入窗口：Windows 原生版可直接从资源管理器拖入。保存位置默认是「源文件夹」。
 2. 在「印章图片」旁点「导入…」，选择一张已裁去多余空白的 PNG 或 JPEG，填入章名和实物宽度（圆章填直径，单位为毫米）。以后选这枚章就会沿用登记尺寸。旧版已缓存的章首次选用时补填即可。

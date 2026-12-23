@@ -41,18 +41,16 @@ with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as archive:
 if web:
     shutil.copyfile(ROOT / "ui/library.js", dist / "stored-images.js")
     shutil.copytree(ROOT / "web/ui", dist, dirs_exist_ok=True)
-    # Pages supports meta CSP; keep fonts, workers and the WASM fetch on this host.
-    policy = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; "
-              "connect-src 'self'; img-src 'self' blob: data:; font-src 'self' blob: data:; "
-              "style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'")
-    html = dist / "index.html"
-    html.write_text(html.read_text(encoding="utf-8").replace(
-        '<meta charset="utf-8">', f'<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="{policy}"><link rel="icon" href="data:,"><script src="./file-drop.js"></script>'
-    ), encoding="utf-8")
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")).resolve()
     subprocess.run(["cargo", "build", "--locked", "--release", "--target", "wasm32-unknown-unknown",
                     "-p", "paperseal-web", "--target-dir", target], cwd=ROOT, check=True)
     subprocess.run(["wasm-bindgen", "--target", "web", "--no-typescript", "--out-dir", dist / "wasm",
                     target / "wasm32-unknown-unknown/release/paperseal_web.wasm"], check=True)
     (dist / ".nojekyll").touch()
+html = dist / "index.html"
+content = html.read_text(encoding="utf-8")
+for slot, path in [("shared-dialogs", "dialogs.html"), ("icons", "icons.svg")]:
+    if web or slot == "shared-dialogs":
+        content = content.replace(f"<!-- {slot} -->", (dist / path).read_text(encoding="utf-8"))
+html.write_text(content, encoding="utf-8")
 print("Static assets ready in", dist)

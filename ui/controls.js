@@ -1,5 +1,6 @@
 import { $, editor, labels, usingOtherSeal } from "./editor-state.js";
 import { defaults } from "./classic.js";
+import { isWeb } from "./platform.js";
 
 export function status(message, error = false) {
   $("status").textContent = message;
@@ -37,11 +38,14 @@ export function syncSetup() {
   $("seamPick").checked = editor.classic.seamPages.includes(editor.current);
   $("pickCount").textContent = "（已选 " + editor.classic.seamPages.length + " 页，至少两页）";
   $("activeSeal").value = editor.classic.image ? String(editor.classic.image.id) : "";
-  for (const key of ["importSeal", "manageLocalImages", "activeSeal", "folder", "destination", "outputMode"])
+  for (const key of ["importSeal", "manageLocalImages", "activeSeal", "outputMode"])
     $(key).disabled = editor.busy;
-  $("destination").value = editor.destination;
-  $("folderPath").hidden = editor.destination !== "folder";
-  $("folderPath").textContent = $("folderPath").title = editor.folderPath;
+  if (!isWeb) {
+    $("folder").disabled = $("destination").disabled = editor.busy;
+    $("destination").value = editor.destination;
+    $("folderPath").hidden = editor.destination !== "folder";
+    $("folderPath").textContent = $("folderPath").title = editor.folderPath;
+  }
   $("classicHint").textContent = !editor.classic.image
     ? "从印章图片列表选择常用章，或点「导入」。"
     : usingOtherSeal()
@@ -66,7 +70,7 @@ export function controls() {
   $("seam").disabled = !active || editor.pages.length < 2;
   $("seam").title = "添加后可设置页边、页码、沿边位置和最大分割数";
   $("save").disabled = !active || !editor.marks.length;
-  $("openOutput").disabled = editor.busy || !editor.hasSavedCopy;
+  if (!isWeb) $("openOutput").disabled = editor.busy || !editor.hasSavedCopy;
   $("undo").disabled = !active || !editor.history.length;
   $("repeat").disabled = !active;
   $("repeat").setAttribute("aria-pressed", String(editor.repeat));
@@ -111,4 +115,5 @@ export function controls() {
       ? "沿页边拖动可调整整组位置；宽度指原始完整印章。"
       : "拖动标记可调整当前页的位置。";
   }
+  if (isWeb) document.dispatchEvent(new Event("paperseal:controls"));
 }
