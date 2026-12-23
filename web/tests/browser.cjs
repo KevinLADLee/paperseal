@@ -21,10 +21,20 @@ files.set("", files.get("index.html"));
 async function dropLocalFiles(page, paths) {
   const cdp = await page.context().newCDPSession(page);
   try {
-    const stage = await page.locator("#stage").boundingBox();
+    // During cold navigation the DOM can exist before CSS has put the drop
+    // target on screen. Keep the editor blocked until the real point is hittable.
+    const point = await page.waitForFunction(() => {
+      const stage = document.getElementById("stage");
+      if (!stage) return false;
+      const rect = stage.getBoundingClientRect();
+      const x = rect.left + 40, y = rect.top + 40;
+      return stage.contains(document.elementFromPoint(x, y)) && { x, y };
+    });
+    const { x, y } = await point.jsonValue();
+    await point.dispose();
     const data = { items: [], files: paths, dragOperationsMask: 1 };
     for (const type of ["dragEnter", "dragOver", "drop"])
-      await cdp.send("Input.dispatchDragEvent", { type, x: stage.x + 40, y: stage.y + 40, data });
+      await cdp.send("Input.dispatchDragEvent", { type, x, y, data });
   } finally {
     await cdp.detach();
   }
